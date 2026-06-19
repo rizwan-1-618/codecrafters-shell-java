@@ -60,8 +60,25 @@ public class Main {
                 }
             } 
             else {
-                System.out.println(command + ": command not found");
-            }
+    String executablePath = findExecutable(command);
+
+    if (executablePath != null) {
+        try {
+            String[] commandParts = input.split(" ");
+
+            ProcessBuilder pb = new ProcessBuilder(commandParts);
+            pb.inheritIO();
+
+            Process process = pb.start();
+            process.waitFor();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    } else {
+        System.out.println(command + ": command not found");
+    }
+}
         }
 
         scanner.close();
