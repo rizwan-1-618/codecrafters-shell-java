@@ -1,20 +1,28 @@
 import java.util.Scanner;
 
 public class Main {
-    public static void main(String[] args) throws Exception {
-        //TODO: Uncomment the code below to pass the first stage
+    public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 
         while (true) {
-
             System.out.print("$ ");
+            String input = scanner.nextLine();
 
-            String command = scanner.nextLine();
-            if(command.equals("exit")){
+            if (input.equals("exit")) {
                 break;
             }
 
-            System.out.println(command + ": command not found");
+            String[] parts = input.split(" ", 2);
+
+            if (parts[0].equals("echo")) {
+                if (parts.length > 1) {
+                    System.out.println(parts[1]);
+                } else {
+                    System.out.println();
+                }
+            } else {
+                System.out.println(input + ": command not found");
+            }
+        }
     }
-}
 }
