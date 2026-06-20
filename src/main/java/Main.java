@@ -36,11 +36,23 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDoubleQuote) {
+            // Backslash escaping outside quotes
+            if (c == '\\' && !inSingleQuote && !inDoubleQuote) {
+                if (i + 1 < input.length()) {
+                    current.append(input.charAt(i + 1));
+                    i++;
+                }
+            }
+
+            else if (c == '\'' && !inDoubleQuote) {
                 inSingleQuote = !inSingleQuote;
-            } else if (c == '"' && !inSingleQuote) {
+            }
+
+            else if (c == '"' && !inSingleQuote) {
                 inDoubleQuote = !inDoubleQuote;
-            } else if (Character.isWhitespace(c)
+            }
+
+            else if (Character.isWhitespace(c)
                     && !inSingleQuote
                     && !inDoubleQuote) {
 
@@ -48,7 +60,9 @@ public class Main {
                     args.add(current.toString());
                     current.setLength(0);
                 }
-            } else {
+            }
+
+            else {
                 current.append(c);
             }
         }
