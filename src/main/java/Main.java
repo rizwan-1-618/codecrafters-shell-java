@@ -1,6 +1,8 @@
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +39,15 @@ public class Main {
         }
 
         return null;
+    }
+
+    public static boolean isBuiltinCommand(String command) {
+        return command.equals("exit")
+                || command.equals("echo")
+                || command.equals("pwd")
+                || command.equals("cd")
+                || command.equals("jobs")
+                || command.equals("type");
     }
 
     public static List<String> parseCommand(String input) {
@@ -183,9 +194,110 @@ public class Main {
         }
     }
 
+    public static void runBuiltinCommand(
+            List<String> tokens,
+            File currentDirectory,
+            List<Job> jobs,
+            PrintStream output,
+            PrintStream error) {
+
+        String command = tokens.get(0);
+
+        if (command.equals("echo")) {
+            for (int i = 1; i < tokens.size(); i++) {
+                if (i > 1) {
+                    output.print(" ");
+                }
+                output.print(tokens.get(i));
+            }
+            output.println();
+        } else if (command.equals("pwd")) {
+            output.println(currentDirectory.getAbsolutePath());
+        } else if (command.equals("jobs")) {
+            printJobs(jobs, output);
+        } else if (command.equals("type")) {
+            if (tokens.size() > 1) {
+                String target = tokens.get(1);
+
+                if (isBuiltinCommand(target)) {
+                    output.println(target + " is a shell builtin");
+                } else {
+                    String executablePath = findExecutable(target);
+
+                    if (executablePath != null) {
+                        output.println(target + " is " + executablePath);
+                    } else {
+                        error.println(target + ": not found");
+                    }
+                }
+            }
+        }
+    }
+
+    public static byte[] runExternalCommand(
+            List<String> command,
+            byte[] input,
+            File currentDirectory,
+            File stderrFile,
+            boolean appendStderr,
+            PrintStream error) throws IOException {
+
+        if (findExecutable(command.get(0)) == null) {
+            error.println(command.get(0) + ": command not found");
+            return new byte[0];
+        }
+
+        ProcessBuilder pb = new ProcessBuilder(command);
+        pb.directory(currentDirectory);
+        pb.redirectOutput(ProcessBuilder.Redirect.PIPE);
+        applyErrorRedirect(pb, stderrFile, appendStderr);
+
+        if (input == null) {
+            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+        } else {
+            pb.redirectInput(ProcessBuilder.Redirect.PIPE);
+        }
+
+        Process process = pb.start();
+
+        if (input != null) {
+            try (OutputStream stdin = process.getOutputStream()) {
+                stdin.write(input);
+            }
+        }
+
+        byte[] output = process.getInputStream().readAllBytes();
+
+        try {
+            process.waitFor();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
+        return output;
+    }
+
+    public static boolean hasBuiltin(List<String> tokens) {
+        List<String> currentCommand = new ArrayList<>();
+
+        for (String token : tokens) {
+            if (token.equals("|")) {
+                if (!currentCommand.isEmpty() && isBuiltinCommand(currentCommand.get(0))) {
+                    return true;
+                }
+                currentCommand.clear();
+            } else {
+                currentCommand.add(token);
+            }
+        }
+
+        return !currentCommand.isEmpty() && isBuiltinCommand(currentCommand.get(0));
+    }
+
     public static void runPipeline(
             List<String> tokens,
             File currentDirectory,
+            List<Job> jobs,
             File stdoutFile,
             boolean appendStdout,
             File stderrFile,
@@ -200,6 +312,54 @@ public class Main {
 
         List<String> leftCommand = new ArrayList<>(tokens.subList(0, pipeIndex));
         List<String> rightCommand = new ArrayList<>(tokens.subList(pipeIndex + 1, tokens.size()));
+
+        if (hasBuiltin(tokens)) {
+            byte[] leftOutput;
+
+            if (isBuiltinCommand(leftCommand.get(0))) {
+                ByteArrayOutputStream builtinOutput = new ByteArrayOutputStream();
+                runBuiltinCommand(
+                        leftCommand,
+                        currentDirectory,
+                        jobs,
+                        new PrintStream(builtinOutput),
+                        error);
+                leftOutput = builtinOutput.toByteArray();
+            } else {
+                leftOutput = runExternalCommand(leftCommand, null, currentDirectory, stderrFile, appendStderr, error);
+            }
+
+            OutputStream finalOutput = stdoutFile == null
+                    ? System.out
+                    : new FileOutputStream(stdoutFile, appendStdout);
+
+            try {
+                if (isBuiltinCommand(rightCommand.get(0))) {
+                    runBuiltinCommand(
+                            rightCommand,
+                            currentDirectory,
+                            jobs,
+                            new PrintStream(finalOutput),
+                            error);
+                } else {
+                    byte[] rightOutput = runExternalCommand(
+                            rightCommand,
+                            leftOutput,
+                            currentDirectory,
+                            stderrFile,
+                            appendStderr,
+                            error);
+                    finalOutput.write(rightOutput);
+                }
+            } finally {
+                finalOutput.flush();
+                if (finalOutput != System.out) {
+                    finalOutput.close();
+                }
+            }
+
+            return;
+        }
 
         if (findExecutable(leftCommand.get(0)) == null) {
             error.println(leftCommand.get(0) + ": command not found");
@@ -324,12 +484,7 @@ public class Main {
             }
 
             String command = tokens.get(0);
-            boolean isBuiltin = command.equals("exit")
-                    || command.equals("echo")
-                    || command.equals("pwd")
-                    || command.equals("cd")
-                    || command.equals("jobs")
-                    || command.equals("type");
+            boolean isBuiltin = isBuiltinCommand(command);
             File stdoutFile = null;
             File stderrFile = null;
             PrintStream output = System.out;
@@ -361,7 +516,7 @@ public class Main {
                 }
 
                 if (pipeIndex(tokens) != -1) {
-                    runPipeline(tokens, currentDirectory, stdoutFile, appendStdout, stderrFile, appendStderr, error);
+                    runPipeline(tokens, currentDirectory, jobs, stdoutFile, appendStdout, stderrFile, appendStderr, error);
                 }
 
                 else if (command.equals("exit")) {
@@ -416,12 +571,7 @@ public class Main {
                     if (tokens.size() > 1) {
                         String target = tokens.get(1);
 
-                        if (target.equals("echo")
-                                || target.equals("exit")
-                                || target.equals("type")
-                                || target.equals("pwd")
-                                || target.equals("cd")
-                                || target.equals("jobs")) {
+                        if (isBuiltinCommand(target)) {
 
                             output.println(target + " is a shell builtin");
                         } else {
