@@ -103,6 +103,27 @@ public class Main {
         return args;
     }
 
+    public static String formatCommand(List<String> tokens) {
+        return String.join(" ", tokens) + " &";
+    }
+
+    public static void printJobs(List<Job> jobs, PrintStream output) {
+        for (int i = 0; i < jobs.size(); i++) {
+            Job job = jobs.get(i);
+            char marker = ' ';
+
+            if (i == jobs.size() - 1) {
+                marker = '+';
+            } else if (i == jobs.size() - 2) {
+                marker = '-';
+            }
+
+            output.println("[" + job.number + "]" + marker + "  "
+                    + String.format("%-24s", "Running")
+                    + formatCommand(job.command));
+        }
+    }
+
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
 
@@ -227,6 +248,7 @@ public class Main {
                 }
 
                 else if (command.equals("jobs")) {
+                    printJobs(jobs, output);
                 }
 
                 else if (command.equals("cd")) {
