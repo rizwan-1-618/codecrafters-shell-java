@@ -78,9 +78,9 @@ public class Main {
                 if (executablePath != null) {
                     try {
                         String[] commandParts = input.trim().split("\\s+");
-                        commandParts[0] = executablePath;
 
                         ProcessBuilder pb = new ProcessBuilder(commandParts);
+                        pb.environment().put("PATH", System.getenv("PATH"));
                         pb.inheritIO();
 
                         Process process = pb.start();
