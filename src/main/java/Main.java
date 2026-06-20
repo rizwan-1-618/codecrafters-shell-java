@@ -113,6 +113,7 @@ public class Main {
             }
 
             String stdoutPath = null;
+            String stderrPath = null;
             List<String> commandTokens = new ArrayList<>();
 
             for (int i = 0; i < tokens.size(); i++) {
@@ -120,6 +121,9 @@ public class Main {
 
                 if ((token.equals(">") || token.equals("1>")) && i + 1 < tokens.size()) {
                     stdoutPath = tokens.get(i + 1);
+                    i++;
+                } else if (token.equals("2>") && i + 1 < tokens.size()) {
+                    stderrPath = tokens.get(i + 1);
                     i++;
                 } else {
                     commandTokens.add(token);
@@ -138,7 +142,9 @@ public class Main {
                     || command.equals("cd")
                     || command.equals("type");
             File stdoutFile = null;
+            File stderrFile = null;
             PrintStream output = System.out;
+            PrintStream error = System.err;
 
             try {
                 if (stdoutPath != null) {
@@ -149,8 +155,20 @@ public class Main {
                     }
                 }
 
+                if (stderrPath != null) {
+                    if (stderrPath.startsWith("/")) {
+                        stderrFile = new File(stderrPath);
+                    } else {
+                        stderrFile = new File(currentDirectory, stderrPath);
+                    }
+                }
+
                 if (stdoutFile != null && isBuiltin) {
                     output = new PrintStream(new FileOutputStream(stdoutFile));
+                }
+
+                if (stderrFile != null && isBuiltin) {
+                    error = new PrintStream(new FileOutputStream(stderrFile));
                 }
 
                 if (command.equals("exit")) {
@@ -189,10 +207,10 @@ public class Main {
                             try {
                                 currentDirectory = newDir.getCanonicalFile();
                             } catch (IOException e) {
-                                output.println("cd: " + path + ": No such file or directory");
+                                error.println("cd: " + path + ": No such file or directory");
                             }
                         } else {
-                            output.println("cd: " + path + ": No such file or directory");
+                            error.println("cd: " + path + ": No such file or directory");
                         }
                     }
                 }
@@ -214,7 +232,7 @@ public class Main {
                             if (executablePath != null) {
                                 output.println(target + " is " + executablePath);
                             } else {
-                                output.println(target + ": not found");
+                                error.println(target + ": not found");
                             }
                         }
                     }
@@ -232,9 +250,14 @@ public class Main {
 
                             if (stdoutFile != null) {
                                 pb.redirectOutput(stdoutFile);
-                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             } else {
-                                pb.inheritIO();
+                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            }
+
+                            if (stderrFile != null) {
+                                pb.redirectError(stderrFile);
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             }
 
                             Process process = pb.start();
@@ -244,7 +267,7 @@ public class Main {
                             e.printStackTrace();
                         }
                     } else {
-                        output.println(command + ": command not found");
+                        error.println(command + ": command not found");
                     }
                 }
             } catch (IOException e) {
@@ -252,6 +275,9 @@ public class Main {
             } finally {
                 if (output != System.out) {
                     output.close();
+                }
+                if (error != System.err) {
+                    error.close();
                 }
             }
         }
