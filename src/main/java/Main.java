@@ -36,11 +36,27 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            // Backslash escaping outside quotes
-            if (c == '\\' && !inSingleQuote && !inDoubleQuote) {
+            if (c == '\\' && inDoubleQuote) {
+                if (i + 1 < input.length()) {
+                    char next = input.charAt(i + 1);
+
+                    if (next == '"' || next == '\\') {
+                        current.append(next);
+                        i++;
+                    } else {
+                        current.append(c);
+                    }
+                } else {
+                    current.append(c);
+                }
+            }
+
+            else if (c == '\\' && !inSingleQuote) {
                 if (i + 1 < input.length()) {
                     current.append(input.charAt(i + 1));
                     i++;
+                } else {
+                    current.append(c);
                 }
             }
 
