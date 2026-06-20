@@ -1,4 +1,5 @@
 import java.io.File;
+import java.io.IOException;
 import java.util.Scanner;
 
 public class Main {
@@ -56,10 +57,20 @@ public class Main {
                 if (parts.length > 1) {
                     String path = parts[1].trim();
 
-                    File newDir = new File(path);
+                    File newDir;
+
+                    if (path.startsWith("/")) {
+                        newDir = new File(path);
+                    } else {
+                        newDir = new File(currentDirectory, path);
+                    }
 
                     if (newDir.exists() && newDir.isDirectory()) {
-                        currentDirectory = newDir;
+                        try {
+                            currentDirectory = newDir.getCanonicalFile();
+                        } catch (IOException e) {
+                            System.out.println("cd: " + path + ": No such file or directory");
+                        }
                     } else {
                         System.out.println("cd: " + path + ": No such file or directory");
                     }
