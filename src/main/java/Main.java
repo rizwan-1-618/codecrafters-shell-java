@@ -108,6 +108,39 @@ public class Main {
         return running ? command + " &" : command;
     }
 
+    public static char markerForJob(int index, int jobCount) {
+        if (index == jobCount - 1) {
+            return '+';
+        }
+        if (index == jobCount - 2) {
+            return '-';
+        }
+        return ' ';
+    }
+
+    public static void printJobLine(Job job, char marker, String status, PrintStream output) {
+        boolean running = status.equals("Running");
+        output.println("[" + job.number + "]" + marker + "  "
+                + String.format("%-24s", status)
+                + formatCommand(job.command, running));
+    }
+
+    public static void reapDoneJobs(List<Job> jobs, PrintStream output) {
+        List<Job> doneJobs = new ArrayList<>();
+
+        for (int i = 0; i < jobs.size(); i++) {
+            Job job = jobs.get(i);
+
+            if (!job.process.isAlive()) {
+                job.process.exitValue();
+                printJobLine(job, markerForJob(i, jobs.size()), "Done", output);
+                doneJobs.add(job);
+            }
+        }
+
+        jobs.removeAll(doneJobs);
+    }
+
     public static void printJobs(List<Job> jobs, PrintStream output) {
         List<Job> doneJobs = new ArrayList<>();
 
@@ -115,17 +148,7 @@ public class Main {
             Job job = jobs.get(i);
             boolean running = job.process.isAlive();
             String status = running ? "Running" : "Done";
-            char marker = ' ';
-
-            if (i == jobs.size() - 1) {
-                marker = '+';
-            } else if (i == jobs.size() - 2) {
-                marker = '-';
-            }
-
-            output.println("[" + job.number + "]" + marker + "  "
-                    + String.format("%-24s", status)
-                    + formatCommand(job.command, running));
+            printJobLine(job, markerForJob(i, jobs.size()), status, output);
 
             if (!running) {
                 job.process.exitValue();
@@ -144,6 +167,7 @@ public class Main {
         int nextJobNumber = 1;
 
         while (true) {
+            reapDoneJobs(jobs, System.out);
             System.out.print("$ ");
 
             String input = scanner.nextLine();
