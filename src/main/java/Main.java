@@ -48,7 +48,10 @@ public class Main {
                         target.equals("type")) {
 
                         System.out.println(target + " is a shell builtin");
-                    } else {
+                    }else if (command.equals("pwd")) {
+                        System.out.println(System.getProperty("user.dir"));
+                    }
+                     else{
                         String executablePath = findExecutable(target);
 
                         if (executablePath != null) {
