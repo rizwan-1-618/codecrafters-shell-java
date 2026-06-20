@@ -7,6 +7,17 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
+    static class Job {
+        int number;
+        Process process;
+        List<String> command;
+
+        Job(int number, Process process, List<String> command) {
+            this.number = number;
+            this.process = process;
+            this.command = command;
+        }
+    }
 
     public static String findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
@@ -96,6 +107,8 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
 
         File currentDirectory = new File(System.getProperty("user.dir"));
+        List<Job> jobs = new ArrayList<>();
+        int nextJobNumber = 1;
 
         while (true) {
             System.out.print("$ ");
@@ -147,6 +160,17 @@ public class Main {
             }
 
             tokens = commandTokens;
+            boolean runInBackground = false;
+
+            if (tokens.get(tokens.size() - 1).equals("&")) {
+                runInBackground = true;
+                tokens.remove(tokens.size() - 1);
+            }
+
+            if (tokens.isEmpty()) {
+                continue;
+            }
+
             String command = tokens.get(0);
             boolean isBuiltin = command.equals("exit")
                     || command.equals("echo")
@@ -286,7 +310,14 @@ public class Main {
                             }
 
                             Process process = pb.start();
-                            process.waitFor();
+
+                            if (runInBackground) {
+                                jobs.add(new Job(nextJobNumber, process, new ArrayList<>(tokens)));
+                                output.println("[" + nextJobNumber + "] " + process.pid());
+                                nextJobNumber++;
+                            } else {
+                                process.waitFor();
+                            }
 
                         } catch (Exception e) {
                             e.printStackTrace();
