@@ -153,6 +153,90 @@ public class Main {
         return highestJobNumber + 1;
     }
 
+    public static int pipeIndex(List<String> tokens) {
+        for (int i = 0; i < tokens.size(); i++) {
+            if (tokens.get(i).equals("|")) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    public static void applyOutputRedirect(ProcessBuilder pb, File stdoutFile, boolean appendStdout) {
+        if (stdoutFile == null) {
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        } else if (appendStdout) {
+            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
+        } else {
+            pb.redirectOutput(stdoutFile);
+        }
+    }
+
+    public static void applyErrorRedirect(ProcessBuilder pb, File stderrFile, boolean appendStderr) {
+        if (stderrFile == null) {
+            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        } else if (appendStderr) {
+            pb.redirectError(ProcessBuilder.Redirect.appendTo(stderrFile));
+        } else {
+            pb.redirectError(stderrFile);
+        }
+    }
+
+    public static void runPipeline(
+            List<String> tokens,
+            File currentDirectory,
+            File stdoutFile,
+            boolean appendStdout,
+            File stderrFile,
+            boolean appendStderr,
+            PrintStream error) throws IOException {
+
+        int pipeIndex = pipeIndex(tokens);
+
+        if (pipeIndex <= 0 || pipeIndex == tokens.size() - 1) {
+            return;
+        }
+
+        List<String> leftCommand = new ArrayList<>(tokens.subList(0, pipeIndex));
+        List<String> rightCommand = new ArrayList<>(tokens.subList(pipeIndex + 1, tokens.size()));
+
+        if (findExecutable(leftCommand.get(0)) == null) {
+            error.println(leftCommand.get(0) + ": command not found");
+            return;
+        }
+
+        if (findExecutable(rightCommand.get(0)) == null) {
+            error.println(rightCommand.get(0) + ": command not found");
+            return;
+        }
+
+        ProcessBuilder left = new ProcessBuilder(leftCommand);
+        ProcessBuilder right = new ProcessBuilder(rightCommand);
+        left.directory(currentDirectory);
+        right.directory(currentDirectory);
+
+        applyErrorRedirect(left, stderrFile, appendStderr);
+        applyErrorRedirect(right, stderrFile, appendStderr);
+        applyOutputRedirect(right, stdoutFile, appendStdout);
+
+        List<Process> processes = ProcessBuilder.startPipeline(List.of(left, right));
+        Process leftProcess = processes.get(0);
+        Process rightProcess = processes.get(1);
+
+        try {
+            rightProcess.waitFor();
+
+            if (leftProcess.isAlive()) {
+                leftProcess.destroy();
+            }
+
+            leftProcess.waitFor();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     public static void printJobs(List<Job> jobs, PrintStream output) {
         List<Job> doneJobs = new ArrayList<>();
 
@@ -276,7 +360,11 @@ public class Main {
                     error = new PrintStream(new FileOutputStream(stderrFile, appendStderr));
                 }
 
-                if (command.equals("exit")) {
+                if (pipeIndex(tokens) != -1) {
+                    runPipeline(tokens, currentDirectory, stdoutFile, appendStdout, stderrFile, appendStderr, error);
+                }
+
+                else if (command.equals("exit")) {
                     break;
                 }
 
