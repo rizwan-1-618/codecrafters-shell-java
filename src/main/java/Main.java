@@ -114,6 +114,7 @@ public class Main {
 
             String stdoutPath = null;
             String stderrPath = null;
+            boolean appendStdout = false;
             List<String> commandTokens = new ArrayList<>();
 
             for (int i = 0; i < tokens.size(); i++) {
@@ -121,6 +122,11 @@ public class Main {
 
                 if ((token.equals(">") || token.equals("1>")) && i + 1 < tokens.size()) {
                     stdoutPath = tokens.get(i + 1);
+                    appendStdout = false;
+                    i++;
+                } else if ((token.equals(">>") || token.equals("1>>")) && i + 1 < tokens.size()) {
+                    stdoutPath = tokens.get(i + 1);
+                    appendStdout = true;
                     i++;
                 } else if (token.equals("2>") && i + 1 < tokens.size()) {
                     stderrPath = tokens.get(i + 1);
@@ -164,7 +170,7 @@ public class Main {
                 }
 
                 if (stdoutFile != null && isBuiltin) {
-                    output = new PrintStream(new FileOutputStream(stdoutFile));
+                    output = new PrintStream(new FileOutputStream(stdoutFile, appendStdout));
                 }
 
                 if (stderrFile != null && isBuiltin) {
@@ -249,7 +255,11 @@ public class Main {
                             pb.directory(currentDirectory);
 
                             if (stdoutFile != null) {
-                                pb.redirectOutput(stdoutFile);
+                                if (appendStdout) {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.appendTo(stdoutFile));
+                                } else {
+                                    pb.redirectOutput(stdoutFile);
+                                }
                             } else {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
