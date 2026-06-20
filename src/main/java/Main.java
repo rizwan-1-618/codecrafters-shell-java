@@ -59,7 +59,9 @@ public class Main {
 
                     File newDir;
 
-                    if (path.startsWith("/")) {
+                    if (path.equals("~")) {
+                        newDir = new File(System.getenv("HOME"));
+                    } else if (path.startsWith("/")) {
                         newDir = new File(path);
                     } else {
                         newDir = new File(currentDirectory, path);
