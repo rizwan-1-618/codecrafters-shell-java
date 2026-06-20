@@ -152,6 +152,7 @@ public class Main {
                     || command.equals("echo")
                     || command.equals("pwd")
                     || command.equals("cd")
+                    || command.equals("jobs")
                     || command.equals("type");
             File stdoutFile = null;
             File stderrFile = null;
@@ -201,6 +202,9 @@ public class Main {
                     output.println(currentDirectory.getAbsolutePath());
                 }
 
+                else if (command.equals("jobs")) {
+                }
+
                 else if (command.equals("cd")) {
                     if (tokens.size() > 1) {
                         String path = tokens.get(1);
@@ -235,7 +239,8 @@ public class Main {
                                 || target.equals("exit")
                                 || target.equals("type")
                                 || target.equals("pwd")
-                                || target.equals("cd")) {
+                                || target.equals("cd")
+                                || target.equals("jobs")) {
 
                             output.println(target + " is a shell builtin");
                         } else {
