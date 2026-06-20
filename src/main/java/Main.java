@@ -103,13 +103,18 @@ public class Main {
         return args;
     }
 
-    public static String formatCommand(List<String> tokens) {
-        return String.join(" ", tokens) + " &";
+    public static String formatCommand(List<String> tokens, boolean running) {
+        String command = String.join(" ", tokens);
+        return running ? command + " &" : command;
     }
 
     public static void printJobs(List<Job> jobs, PrintStream output) {
+        List<Job> doneJobs = new ArrayList<>();
+
         for (int i = 0; i < jobs.size(); i++) {
             Job job = jobs.get(i);
+            boolean running = job.process.isAlive();
+            String status = running ? "Running" : "Done";
             char marker = ' ';
 
             if (i == jobs.size() - 1) {
@@ -119,9 +124,16 @@ public class Main {
             }
 
             output.println("[" + job.number + "]" + marker + "  "
-                    + String.format("%-24s", "Running")
-                    + formatCommand(job.command));
+                    + String.format("%-24s", status)
+                    + formatCommand(job.command, running));
+
+            if (!running) {
+                job.process.exitValue();
+                doneJobs.add(job);
+            }
         }
+
+        jobs.removeAll(doneJobs);
     }
 
     public static void main(String[] args) {
