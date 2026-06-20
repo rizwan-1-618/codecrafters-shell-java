@@ -141,6 +141,18 @@ public class Main {
         jobs.removeAll(doneJobs);
     }
 
+    public static int nextJobNumber(List<Job> jobs) {
+        int highestJobNumber = 0;
+
+        for (Job job : jobs) {
+            if (job.number > highestJobNumber) {
+                highestJobNumber = job.number;
+            }
+        }
+
+        return highestJobNumber + 1;
+    }
+
     public static void printJobs(List<Job> jobs, PrintStream output) {
         List<Job> doneJobs = new ArrayList<>();
 
@@ -164,7 +176,6 @@ public class Main {
 
         File currentDirectory = new File(System.getProperty("user.dir"));
         List<Job> jobs = new ArrayList<>();
-        int nextJobNumber = 1;
 
         while (true) {
             reapDoneJobs(jobs, System.out);
@@ -370,9 +381,9 @@ public class Main {
                             Process process = pb.start();
 
                             if (runInBackground) {
-                                jobs.add(new Job(nextJobNumber, process, new ArrayList<>(tokens)));
-                                output.println("[" + nextJobNumber + "] " + process.pid());
-                                nextJobNumber++;
+                                int jobNumber = nextJobNumber(jobs);
+                                jobs.add(new Job(jobNumber, process, new ArrayList<>(tokens)));
+                                output.println("[" + jobNumber + "] " + process.pid());
                             } else {
                                 process.waitFor();
                             }
